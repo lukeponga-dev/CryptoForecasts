@@ -159,6 +159,12 @@ with st.sidebar:
     )
     
     st.markdown("---")
+    st.subheader("📈 Chart Options")
+    
+    show_fibonacci = st.checkbox("Show Fibonacci Levels", value=False, key="show_fib")
+    show_vwap = st.checkbox("Show VWAP", value=False, key="show_vwap")
+    
+    st.markdown("---")
     
     # Refresh button
     if st.button("🔄 Refresh Data", use_container_width=True):
@@ -284,6 +290,29 @@ if mode == "Single Coin Analysis":
                           showlegend=False),
                 row=1, col=1
             )
+        
+        # VWAP
+        if show_vwap and 'VWAP' in df.columns:
+            fig.add_trace(
+                go.Scatter(x=df.index, y=df['VWAP'], name='VWAP',
+                          line=dict(color='#9C27B0', width=2, dash='dot')),
+                row=1, col=1
+            )
+        
+        # Fibonacci Levels
+        if show_fibonacci:
+            fib_levels = TechnicalIndicators.calculate_fibonacci_levels(df['price'])
+            fib_colors = ['#FF6B35', '#FFA726', '#FFC107', '#4CAF50', '#1E88E5', '#9C27B0', '#E91E63']
+            for idx, (level, price) in enumerate(fib_levels.items()):
+                fig.add_hline(
+                    y=price,
+                    line_dash="dash",
+                    line_color=fib_colors[idx % len(fib_colors)],
+                    opacity=0.4,
+                    annotation_text=f"Fib {level}: ${price:,.2f}",
+                    annotation_position="right",
+                    row=1, col=1
+                )
         
         # RSI
         if 'RSI' in df.columns:
@@ -514,6 +543,38 @@ if mode == "Single Coin Analysis":
                 if 'MACD_Histogram' in df.columns and not pd.isna(latest['MACD_Histogram']):
                     hist_color = '#4CAF50' if latest['MACD_Histogram'] > 0 else '#F44336'
                     st.markdown(f"Histogram: <span style='color: {hist_color}; font-weight: 600;'>{latest['MACD_Histogram']:.4f}</span>", unsafe_allow_html=True)
+            
+            # Volume Analysis
+            st.markdown("---")
+            st.markdown("### 📊 Volume Analysis")
+            
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                st.markdown("**On-Balance Volume (OBV)**")
+                if 'OBV' in df.columns and not pd.isna(latest['OBV']):
+                    obv_trend = "Accumulation" if len(df) > 1 and latest['OBV'] > df['OBV'].iloc[-2] else "Distribution"
+                    obv_color = '#4CAF50' if obv_trend == "Accumulation" else '#F44336'
+                    st.markdown(f"Trend: <span style='color: {obv_color}; font-weight: 600;'>{obv_trend}</span>", unsafe_allow_html=True)
+                    st.write(f"Value: {latest['OBV']:,.0f}")
+            
+            with col2:
+                st.markdown("**VWAP**")
+                if 'VWAP' in df.columns and not pd.isna(latest['VWAP']):
+                    vwap_signal = "Above VWAP" if latest['price'] > latest['VWAP'] else "Below VWAP"
+                    vwap_color = '#4CAF50' if latest['price'] > latest['VWAP'] else '#F44336'
+                    st.markdown(f"Position: <span style='color: {vwap_color}; font-weight: 600;'>{vwap_signal}</span>", unsafe_allow_html=True)
+                    st.write(f"VWAP: ${latest['VWAP']:,.2f}")
+            
+            with col3:
+                st.markdown("**Volume Trend**")
+                if 'volume' in df.columns and len(df) > 5:
+                    avg_volume = df['volume'].tail(5).mean()
+                    if avg_volume > 0:
+                        vol_change = ((latest['volume'] - avg_volume) / avg_volume) * 100
+                        vol_color = '#4CAF50' if vol_change > 0 else '#F44336'
+                        st.markdown(f"vs 5-day avg: <span style='color: {vol_color}; font-weight: 600;'>{vol_change:+.1f}%</span>", unsafe_allow_html=True)
+                    st.write(f"Current: ${latest['volume']/1e9:.2f}B" if latest['volume'] > 1e9 else f"${latest['volume']/1e6:.2f}M")
 
 else:
     # Comparison View

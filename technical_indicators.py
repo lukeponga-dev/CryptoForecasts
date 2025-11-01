@@ -49,6 +49,51 @@ class TechnicalIndicators:
         return macd_line, signal_line, histogram
     
     @staticmethod
+    def calculate_fibonacci_levels(data):
+        """Calculate Fibonacci retracement levels"""
+        if len(data) < 2:
+            return {}
+        
+        high = data.max()
+        low = data.min()
+        diff = high - low
+        
+        levels = {
+            '0.0%': high,
+            '23.6%': high - (diff * 0.236),
+            '38.2%': high - (diff * 0.382),
+            '50.0%': high - (diff * 0.5),
+            '61.8%': high - (diff * 0.618),
+            '78.6%': high - (diff * 0.786),
+            '100.0%': low
+        }
+        
+        return levels
+    
+    @staticmethod
+    def calculate_obv(prices, volumes):
+        """Calculate On-Balance Volume"""
+        obv = pd.Series(index=prices.index, dtype=float)
+        obv.iloc[0] = volumes.iloc[0]
+        
+        for i in range(1, len(prices)):
+            if prices.iloc[i] > prices.iloc[i-1]:
+                obv.iloc[i] = obv.iloc[i-1] + volumes.iloc[i]
+            elif prices.iloc[i] < prices.iloc[i-1]:
+                obv.iloc[i] = obv.iloc[i-1] - volumes.iloc[i]
+            else:
+                obv.iloc[i] = obv.iloc[i-1]
+        
+        return obv
+    
+    @staticmethod
+    def calculate_vwap(prices, volumes):
+        """Calculate Volume Weighted Average Price"""
+        typical_price = prices
+        vwap = (typical_price * volumes).cumsum() / volumes.cumsum()
+        return vwap
+    
+    @staticmethod
     def add_all_indicators(df):
         """Add all technical indicators to DataFrame"""
         if df.empty or 'price' not in df.columns:
@@ -76,6 +121,11 @@ class TechnicalIndicators:
         df['MACD'] = macd
         df['MACD_Signal'] = signal
         df['MACD_Histogram'] = histogram
+        
+        # Volume indicators
+        if 'volume' in df.columns and len(df['volume']) > 0:
+            df['OBV'] = TechnicalIndicators.calculate_obv(prices, df['volume'])
+            df['VWAP'] = TechnicalIndicators.calculate_vwap(prices, df['volume'])
         
         return df
     

@@ -35,3 +35,11 @@ outputType = "webview"
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[[ports]]
+localPort = 33117
+externalPort = 3000
+
+[[ports]]
+localPort = 33279
+externalPort = 3001

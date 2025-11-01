@@ -9,6 +9,7 @@ import time
 from crypto_api import CryptoAPI
 from technical_indicators import TechnicalIndicators
 from prediction import PricePredictor
+from export_data import DataExporter
 
 # Page config
 st.set_page_config(
@@ -371,6 +372,20 @@ if mode == "Single Coin Analysis":
         fig.update_yaxes(gridcolor='#2E3440', showgrid=True)
         
         st.plotly_chart(fig, use_container_width=True)
+        
+        # Export historical data
+        st.markdown("---")
+        col1, col2 = st.columns(2)
+        with col1:
+            csv_data = DataExporter.export_to_csv(df, f"{coin_id}_historical")
+            if csv_data:
+                st.download_button(
+                    label="📥 Download Historical Data (CSV)",
+                    data=csv_data,
+                    file_name=f"{coin_id}_historical_{datetime.now().strftime('%Y%m%d')}.csv",
+                    mime="text/csv",
+                    use_container_width=True
+                )
     
     with tab2:
         st.subheader("🔮 Price Predictions")
@@ -470,6 +485,46 @@ if mode == "Single Coin Analysis":
                 'Change from Current': [f"{((p - current_price) / current_price * 100):+.2f}%" for p in predictions]
             })
             st.dataframe(pred_df, use_container_width=True, hide_index=True)
+            
+            # Export predictions
+            st.markdown("---")
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                csv_pred_data = DataExporter.export_predictions_csv(
+                    predictions, future_dates, current_price, coin_info['name']
+                )
+                if csv_pred_data:
+                    st.download_button(
+                        label="📥 Download Predictions (CSV)",
+                        data=csv_pred_data,
+                        file_name=f"{coin_id}_predictions_{datetime.now().strftime('%Y%m%d')}.csv",
+                        mime="text/csv",
+                        use_container_width=True
+                    )
+            
+            with col2:
+                # Generate PDF report
+                current_metrics_pdf = {
+                    'price': current_price,
+                    'change_24h': change_24h,
+                    'volume': volume_24h,
+                    'market_cap': market_cap
+                }
+                
+                pdf_data = DataExporter.create_pdf_report(
+                    coin_info, current_metrics_pdf, df, 
+                    predictions, future_dates, confidence
+                )
+                
+                if pdf_data:
+                    st.download_button(
+                        label="📄 Download Full Report (PDF)",
+                        data=pdf_data,
+                        file_name=f"{coin_id}_report_{datetime.now().strftime('%Y%m%d')}.pdf",
+                        mime="application/pdf",
+                        use_container_width=True
+                    )
         else:
             st.warning("Not enough data to generate predictions. Try a longer timeframe.")
     

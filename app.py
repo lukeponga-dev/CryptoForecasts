@@ -240,11 +240,11 @@ if mode == "Single Coin Analysis":
     with tab1:
         # Price chart with indicators
         fig = make_subplots(
-            rows=3, cols=1,
+            rows=4, cols=1,
             shared_xaxes=True,
-            vertical_spacing=0.05,
-            row_heights=[0.5, 0.25, 0.25],
-            subplot_titles=('Price & Moving Averages', 'RSI', 'Volume')
+            vertical_spacing=0.04,
+            row_heights=[0.4, 0.2, 0.2, 0.2],
+            subplot_titles=('Price & Moving Averages', 'RSI', 'MACD', 'Volume')
         )
         
         # Candlestick or line chart
@@ -295,6 +295,25 @@ if mode == "Single Coin Analysis":
             fig.add_hline(y=70, line_dash="dash", line_color="red", opacity=0.5, row=2, col=1)
             fig.add_hline(y=30, line_dash="dash", line_color="green", opacity=0.5, row=2, col=1)
         
+        # MACD
+        if all(col in df.columns for col in ['MACD', 'MACD_Signal', 'MACD_Histogram']):
+            fig.add_trace(
+                go.Scatter(x=df.index, y=df['MACD'], name='MACD',
+                          line=dict(color='#1E88E5', width=2)),
+                row=3, col=1
+            )
+            fig.add_trace(
+                go.Scatter(x=df.index, y=df['MACD_Signal'], name='Signal',
+                          line=dict(color='#FF6B35', width=2)),
+                row=3, col=1
+            )
+            fig.add_trace(
+                go.Bar(x=df.index, y=df['MACD_Histogram'], name='Histogram',
+                      marker=dict(color=['#4CAF50' if val > 0 else '#F44336' for val in df['MACD_Histogram']])),
+                row=3, col=1
+            )
+            fig.add_hline(y=0, line_dash="solid", line_color="white", opacity=0.3, row=3, col=1)
+        
         # Volume
         if 'volume' in df.columns:
             colors = ['#4CAF50' if df['price'].iloc[i] >= df['price'].iloc[i-1] else '#F44336' 
@@ -304,18 +323,18 @@ if mode == "Single Coin Analysis":
             fig.add_trace(
                 go.Bar(x=df.index, y=df['volume'], name='Volume',
                       marker=dict(color=colors)),
-                row=3, col=1
+                row=4, col=1
             )
         
         # Update layout
         fig.update_layout(
-            height=800,
+            height=1000,
             showlegend=True,
             hovermode='x unified',
             plot_bgcolor='#0D1421',
             paper_bgcolor='#0D1421',
             font=dict(color='white', family='Roboto Mono'),
-            xaxis3=dict(rangeslider=dict(visible=False)),
+            xaxis4=dict(rangeslider=dict(visible=False)),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
         )
         
@@ -474,6 +493,27 @@ if mode == "Single Coin Analysis":
                 if all(col in df.columns for col in ['BB_Upper', 'BB_Lower']) and not pd.isna(latest['BB_Upper']):
                     st.write(f"Upper: ${latest['BB_Upper']:,.2f}")
                     st.write(f"Lower: ${latest['BB_Lower']:,.2f}")
+            
+            # Add MACD values
+            st.markdown("---")
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                st.markdown("**MACD Indicator**")
+                if 'MACD' in df.columns and not pd.isna(latest['MACD']):
+                    macd_color = '#4CAF50' if latest['MACD'] > 0 else '#F44336'
+                    st.markdown(f"MACD: <span style='color: {macd_color}; font-weight: 600;'>{latest['MACD']:.4f}</span>", unsafe_allow_html=True)
+            
+            with col2:
+                st.markdown("**Signal Line**")
+                if 'MACD_Signal' in df.columns and not pd.isna(latest['MACD_Signal']):
+                    st.write(f"Signal: {latest['MACD_Signal']:.4f}")
+            
+            with col3:
+                st.markdown("**Histogram**")
+                if 'MACD_Histogram' in df.columns and not pd.isna(latest['MACD_Histogram']):
+                    hist_color = '#4CAF50' if latest['MACD_Histogram'] > 0 else '#F44336'
+                    st.markdown(f"Histogram: <span style='color: {hist_color}; font-weight: 600;'>{latest['MACD_Histogram']:.4f}</span>", unsafe_allow_html=True)
 
 else:
     # Comparison View

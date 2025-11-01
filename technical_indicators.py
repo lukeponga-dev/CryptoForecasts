@@ -115,4 +115,16 @@ class TechnicalIndicators:
                 elif latest['price'] <= latest['BB_Lower']:
                     signals['BB'] = {'signal': 'Lower Band', 'color': '#4CAF50'}
         
+        # MACD Signal
+        if all(col in df.columns for col in ['MACD', 'MACD_Signal']):
+            if not pd.isna(latest['MACD']) and not pd.isna(latest['MACD_Signal']):
+                if latest['MACD'] > latest['MACD_Signal'] and previous['MACD'] <= previous['MACD_Signal']:
+                    signals['MACD'] = {'signal': 'Bullish Crossover', 'color': '#4CAF50'}
+                elif latest['MACD'] < latest['MACD_Signal'] and previous['MACD'] >= previous['MACD_Signal']:
+                    signals['MACD'] = {'signal': 'Bearish Crossover', 'color': '#F44336'}
+                elif latest['MACD'] > latest['MACD_Signal']:
+                    signals['MACD'] = {'signal': 'Bullish', 'color': '#4CAF50'}
+                else:
+                    signals['MACD'] = {'signal': 'Bearish', 'color': '#F44336'}
+        
         return signals

@@ -5,19 +5,19 @@ class TechnicalIndicators:
     """Calculate technical indicators for cryptocurrency analysis"""
     
     @staticmethod
-    def moving_average(df, window=20, column='price'):
+    def calculate_sma(data, period=20):
         """Calculate Simple Moving Average"""
-        return df[column].rolling(window=window).mean()
+        return data.rolling(window=period).mean()
     
     @staticmethod
-    def exponential_moving_average(df, span=20, column='price'):
+    def calculate_ema(data, period=20):
         """Calculate Exponential Moving Average"""
-        return df[column].ewm(span=span, adjust=False).mean()
+        return data.ewm(span=period, adjust=False).mean()
     
     @staticmethod
-    def rsi(df, period=14, column='price'):
+    def calculate_rsi(data, period=14):
         """Calculate Relative Strength Index"""
-        delta = df[column].diff()
+        delta = data.diff()
         gain = (delta.where(delta > 0, 0)).rolling(window=period).mean()
         loss = (-delta.where(delta < 0, 0)).rolling(window=period).mean()
         
@@ -26,21 +26,21 @@ class TechnicalIndicators:
         return rsi
     
     @staticmethod
-    def bollinger_bands(df, window=20, num_std=2, column='price'):
+    def calculate_bollinger_bands(data, period=20, std_dev=2):
         """Calculate Bollinger Bands"""
-        sma = df[column].rolling(window=window).mean()
-        std = df[column].rolling(window=window).std()
+        sma = data.rolling(window=period).mean()
+        std = data.rolling(window=period).std()
         
-        upper_band = sma + (std * num_std)
-        lower_band = sma - (std * num_std)
+        upper_band = sma + (std * std_dev)
+        lower_band = sma - (std * std_dev)
         
-        return upper_band, sma, lower_band
+        return sma, upper_band, lower_band
     
     @staticmethod
-    def macd(df, fast=12, slow=26, signal=9, column='price'):
+    def calculate_macd(data, fast=12, slow=26, signal=9):
         """Calculate MACD (Moving Average Convergence Divergence)"""
-        ema_fast = df[column].ewm(span=fast, adjust=False).mean()
-        ema_slow = df[column].ewm(span=slow, adjust=False).mean()
+        ema_fast = data.ewm(span=fast, adjust=False).mean()
+        ema_slow = data.ewm(span=slow, adjust=False).mean()
         
         macd_line = ema_fast - ema_slow
         signal_line = macd_line.ewm(span=signal, adjust=False).mean()
@@ -49,37 +49,70 @@ class TechnicalIndicators:
         return macd_line, signal_line, histogram
     
     @staticmethod
-    def volatility(df, window=20, column='price'):
-        """Calculate price volatility"""
-        returns = df[column].pct_change()
-        return returns.rolling(window=window).std() * np.sqrt(365)
-    
-    @staticmethod
-    def add_all_indicators(df, column='price'):
-        """Add all technical indicators to dataframe"""
-        df = df.copy()
+    def add_all_indicators(df):
+        """Add all technical indicators to DataFrame"""
+        if df.empty or 'price' not in df.columns:
+            return df
+        
+        prices = df['price']
         
         # Moving Averages
-        df['SMA_20'] = TechnicalIndicators.moving_average(df, 20, column)
-        df['SMA_50'] = TechnicalIndicators.moving_average(df, 50, column)
-        df['EMA_20'] = TechnicalIndicators.exponential_moving_average(df, 20, column)
+        df['SMA_20'] = TechnicalIndicators.calculate_sma(prices, 20)
+        df['SMA_50'] = TechnicalIndicators.calculate_sma(prices, 50)
+        df['EMA_12'] = TechnicalIndicators.calculate_ema(prices, 12)
+        df['EMA_26'] = TechnicalIndicators.calculate_ema(prices, 26)
         
         # RSI
-        df['RSI'] = TechnicalIndicators.rsi(df, 14, column)
+        df['RSI'] = TechnicalIndicators.calculate_rsi(prices, 14)
         
         # Bollinger Bands
-        bb_upper, bb_middle, bb_lower = TechnicalIndicators.bollinger_bands(df, 20, 2, column)
-        df['BB_Upper'] = bb_upper
+        bb_middle, bb_upper, bb_lower = TechnicalIndicators.calculate_bollinger_bands(prices, 20, 2)
         df['BB_Middle'] = bb_middle
+        df['BB_Upper'] = bb_upper
         df['BB_Lower'] = bb_lower
         
         # MACD
-        macd_line, signal_line, histogram = TechnicalIndicators.macd(df, column=column)
-        df['MACD'] = macd_line
-        df['MACD_Signal'] = signal_line
+        macd, signal, histogram = TechnicalIndicators.calculate_macd(prices)
+        df['MACD'] = macd
+        df['MACD_Signal'] = signal
         df['MACD_Histogram'] = histogram
         
-        # Volatility
-        df['Volatility'] = TechnicalIndicators.volatility(df, 20, column)
-        
         return df
+    
+    @staticmethod
+    def get_trading_signals(df):
+        """Generate trading signals based on indicators"""
+        signals = {}
+        
+        if df.empty or len(df) < 2:
+            return signals
+        
+        latest = df.iloc[-1]
+        previous = df.iloc[-2]
+        
+        # RSI Signal
+        if 'RSI' in df.columns and not pd.isna(latest['RSI']):
+            if latest['RSI'] < 30:
+                signals['RSI'] = {'signal': 'Oversold', 'value': latest['RSI'], 'color': '#4CAF50'}
+            elif latest['RSI'] > 70:
+                signals['RSI'] = {'signal': 'Overbought', 'value': latest['RSI'], 'color': '#F44336'}
+            else:
+                signals['RSI'] = {'signal': 'Neutral', 'value': latest['RSI'], 'color': '#FFA726'}
+        
+        # Moving Average Signal
+        if 'SMA_20' in df.columns and 'SMA_50' in df.columns:
+            if not pd.isna(latest['SMA_20']) and not pd.isna(latest['SMA_50']):
+                if latest['SMA_20'] > latest['SMA_50'] and previous['SMA_20'] <= previous['SMA_50']:
+                    signals['MA_Cross'] = {'signal': 'Bullish Cross', 'color': '#4CAF50'}
+                elif latest['SMA_20'] < latest['SMA_50'] and previous['SMA_20'] >= previous['SMA_50']:
+                    signals['MA_Cross'] = {'signal': 'Bearish Cross', 'color': '#F44336'}
+        
+        # Bollinger Bands Signal
+        if all(col in df.columns for col in ['BB_Upper', 'BB_Lower', 'price']):
+            if not pd.isna(latest['BB_Upper']) and not pd.isna(latest['BB_Lower']):
+                if latest['price'] >= latest['BB_Upper']:
+                    signals['BB'] = {'signal': 'Upper Band', 'color': '#F44336'}
+                elif latest['price'] <= latest['BB_Lower']:
+                    signals['BB'] = {'signal': 'Lower Band', 'color': '#4CAF50'}
+        
+        return signals
